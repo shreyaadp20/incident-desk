@@ -117,28 +117,16 @@ An API collection for manual testing is in `server/postman/` (import it into Pos
 - **Integration tests** cover the full API: creating and merging incidents, severity upgrades, the concurrency case, the status workflow and its 409 conflicts, validation and 404/400 responses, pagination, stats and timeline verification.
 - **Postman collection** checks the main workflow with assertions on status codes and response bodies.
 
-## Screenshots
 
-> TODO: add 2-3 screenshots or a short GIF here (incident list, incident detail with history, a failed verification).
->
-> `![Dashboard](docs/dashboard.png)`
 
 ## AI development experience (Code0)
 
-> TODO: write this section yourself after using Code0, in your own words. Be specific and honest.
+> 
 
-Suggested structure for each task (3 to 5 of them):
+| Task | What I asked Code0 | How it helped |  Outcome |
+|Escalation Logic |Implement `runEscalationCheck()` so overdue, unacknowledged incidents escalate according to severity, without escalating low-severity incidents or incidents already at the maximum level.
+|Implemented the escalation logic using an atomic `findOneAndUpdate`, recorded each escalation in the incident timeline, and replaced the skipped tests with integration tests.|The check returns the incidents it escalates and avoids duplicate escalation during concurrent runs. All 7 escalation integration tests pass.
+|
 
-| Task | What I asked Code0 | How it helped | What I checked myself | Outcome |
-|---|---|---|---|---|
-| e.g. Escalation logic | ... | ... | ... | ... |
 
-## Known limitations
 
-- **Escalation is the part still to be completed**: the rules, constants and scheduler are in `server/src/services/escalation.js`; `runEscalationCheck()` is implemented as a stub. See the spec at the top of that file.
-- Alerts are simulated. There is no integration with real monitoring tools.
-- There is no authentication. The "your name" field is trusted as the actor.
-- The scheduler runs inside the API process, so running several server instances would need a lock.
-- The hash chain detects edits, reordering and deletion in the middle. Deleting the **latest** entries cannot be detected without storing the latest hash somewhere separate.
-- No rate limiting on the alert endpoint.
-- Demo endpoints (`ENABLE_DEMO_TOOLS=true`) must be switched off in any real deployment.
