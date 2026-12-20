@@ -1,3 +1,6 @@
+const Incident = require('../models/Incident');
+const { appendEvent } = require('./timelineService');
+
 /**
  * ESCALATION  (your part to build, ideally with Code0)
  * ----------------------------------------------------
@@ -28,10 +31,52 @@ const ESCALATE_AFTER_MINUTES = { critical: 5, high: 15, medium: 30, low: null };
 const ESCALATION_CHAIN = ['(routed team)', 'engineering-lead', 'cto-office'];
 const MAX_LEVEL = ESCALATION_CHAIN.length - 1;
 
-// eslint-disable-next-line no-unused-vars
 async function runEscalationCheck(now = new Date()) {
-  // TODO: implement (see the steps above). Until then nothing is escalated.
-  return [];
+  const severities = Object.keys(ESCALATE_AFTER_MINUTES).filter(
+    (severity) => ESCALATE_AFTER_MINUTES[severity] !== null
+  );
+  const candidates = await Incident.find({
+    status: 'open',
+    severity: { $in: severities },
+    escalationLevel: { $lt: MAX_LEVEL },
+  }).lean();
+  const escalated = [];
+
+  for (const incident of candidates) {
+    const waitingSince = incident.lastEscalatedAt || incident.firstSeenAt;
+    const timeoutMs = ESCALATE_AFTER_MINUTES[incident.severity] * 60 * 1000;
+    if (now.getTime() - new Date(waitingSince).getTime() < timeoutMs) continue;
+
+    const nextLevel = incident.escalationLevel + 1;
+    const nextTeam = ESCALATION_CHAIN[nextLevel];
+    const updated = await Incident.findOneAndUpdate(
+      {
+        _id: incident._id,
+        status: 'open',
+        severity: incident.severity,
+        escalationLevel: incident.escalationLevel,
+      },
+      {
+        $set: {
+          escalationLevel: nextLevel,
+          assignedTeam: nextTeam,
+          lastEscalatedAt: now,
+        },
+      },
+      { new: true }
+    );
+
+    if (!updated) continue;
+
+    await appendEvent(updated._id, {
+      type: 'ESCALATED',
+      actor: 'system',
+      details: `Escalated from ${incident.assignedTeam} to ${nextTeam}`,
+    });
+    escalated.push(updated);
+  }
+
+  return escalated;
 }
 
 function startEscalationScheduler(intervalMs) {
